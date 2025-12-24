@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Linchpin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0a0a0a;
+      --bg-scene: #0f0f0f;
+      --text-primary: #f5f0e8;
+      --text-dim: #a8a299;
+      --ember-orange: #ff6b35;
+      --ember-gold: #ff8c42;
+      --ember-glow: #ffb366;
+      --forge-red: #cc3300;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.25rem;
+      line-height: 1.8;
+      color: var(--text-primary);
+      background: var(--bg-dark);
+      overflow-x: hidden;
+    }
+
+    /* Canvas for ember particles */
+    #ember-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Main content */
+    main {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Scene styling */
+    .scene {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 4rem 2rem;
+      position: relative;
+    }
+
+    .scene-content {
+      max-width: 65ch;
+      margin: 0 auto;
+    }
+
+    .scene p {
+      margin-bottom: 1.5em;
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+    }
+
+    .scene.visible p {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Stagger paragraph animations */
+    .scene.visible p:nth-child(1) { transition-delay: 0.1s; }
+    .scene.visible p:nth-child(2) { transition-delay: 0.25s; }
+    .scene.visible p:nth-child(3) { transition-delay: 0.4s; }
+    .scene.visible p:nth-child(4) { transition-delay: 0.55s; }
+    .scene.visible p:nth-child(5) { transition-delay: 0.7s; }
+    .scene.visible p:nth-child(6) { transition-delay: 0.85s; }
+    .scene.visible p:nth-child(7) { transition-delay: 1s; }
+    .scene.visible p:nth-child(8) { transition-delay: 1.15s; }
+
+    /* Scene dividers */
+    .divider {
+      height: 20vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .divider::before {
+      content: '';
+      width: 60px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--ember-orange), transparent);
+      opacity: 0.6;
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 0.4; box-shadow: 0 0 10px var(--ember-orange); }
+      50% { opacity: 0.8; box-shadow: 0 0 20px var(--ember-glow); }
+    }
+
+    /* Opening scene - title treatment */
+    .scene-opening {
+      min-height: 100vh;
+    }
+
+    .scene-opening .scene-content {
+      text-align: center;
+    }
+
+    .title {
+      font-size: clamp(2.5rem, 8vw, 5rem);
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 3rem;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 1.2s ease-out, transform 1.2s ease-out;
+      text-shadow: 0 0 60px rgba(255, 107, 53, 0.3);
+    }
+
+    .scene-opening.visible .title {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .opening-line {
+      font-size: 1.4rem;
+      font-style: italic;
+      color: var(--text-dim);
+      opacity: 0;
+      transition: opacity 1s ease-out 0.8s;
+    }
+
+    .scene-opening.visible .opening-line {
+      opacity: 1;
+    }
+
+    /* Emphasis styling */
+    em {
+      font-style: italic;
+      color: var(--ember-glow);
+    }
+
+    /* Final dedication */
+    .scene-dedication {
+      text-align: center;
+    }
+
+    .scene-dedication .scene-content {
+      font-style: italic;
+      color: var(--text-dim);
+    }
+
+    .scene-dedication p {
+      font-size: 1.1rem;
+    }
+
+    /* Ambient glow overlay */
+    .ambient-glow {
+      position: fixed;
+      bottom: -50%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 150%;
+      height: 100%;
+      background: radial-gradient(ellipse at center bottom, rgba(255, 107, 53, 0.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+      animation: ambient-breathe 8s ease-in-out infinite;
+    }
+
+    @keyframes ambient-breathe {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+
+    /* Scroll indicator */
+    .scroll-indicator {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      opacity: 0.5;
+      z-index: 10;
+      transition: opacity 0.5s;
+      animation: bounce 2s ease-in-out infinite;
+    }
+
+    .scroll-indicator.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .scroll-indicator svg {
+      width: 24px;
+      height: 24px;
+      stroke: var(--text-dim);
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      50% { transform: translateX(-50%) translateY(8px); }
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .scene p {
+        opacity: 1;
+        transform: none;
+        transition: none;
+      }
+
+      .title, .opening-line {
+        opacity: 1;
+        transform: none;
+        transition: none;
+      }
+
+      .divider::before {
+        animation: none;
+        opacity: 0.6;
+      }
+
+      .ambient-glow {
+        animation: none;
+        opacity: 0.8;
+      }
+
+      .scroll-indicator {
+        animation: none;
+      }
+
+      #ember-canvas {
+        display: none;
+      }
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      body {
+        font-size: 1.1rem;
+      }
+
+      .scene {
+        padding: 3rem 1.5rem;
+      }
+
+      .title {
+        letter-spacing: 0.1em;
+      }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        font-size: 1rem;
+        line-height: 1.7;
+      }
+
+      .scene {
+        padding: 2rem 1.25rem;
+        min-height: auto;
+        min-height: 80vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-glow"></div>
+  <canvas id="ember-canvas"></canvas>
+
+  <div class="scroll-indicator">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 5v14M5 12l7 7 7-7"/>
+    </svg>
+  </div>
+
+  <main>
+    <!-- Scene 1: Opening -->
+    <section class="scene scene-opening">
+      <div class="scene-content">
+        <h1 class="title">The Linchpin</h1>
+        <p class="opening-line">The forge does not care what time it is.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 2: The Forge -->
+    <section class="scene">
+      <div class="scene-content">
+        <p>Tommy feeds the coal at 11 p.m. because his hands need something to do, the house is quiet, and if he sits at the computer Norma will find him there in the morning, neck bent wrong, having solved nothing. The metal does not judge. It only asks to be heated and shaped and cooled and heated again.</p>
+        <p>He learned this rhythm young. The rhythm of making something from raw material through patience and force. The Air Force taught him a different kind of making. Taking farm kids from Arkansas and inner-city kids from Detroit and turning them into Airmen. Fifteen years of that. Fifteen years of finding the right words for the kid who wanted to wash out, the right pressure for the one who did not know he was capable of more than his father told him.</p>
+        <p>His hands find the bellows the same way they once found the recruiting scripts. Instinct dressed up as technique.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 3: The Word -->
+    <section class="scene">
+      <div class="scene-content">
+        <p>The word appeared in his performance review in 2003: <em>linchpin</em>.</p>
+        <p>He did not know what it meant. Had to look it up. The small pin that keeps the wheel on the axle. Remove it and everything rolls away.</p>
+        <p>He spent the next decade becoming the word. Flight Chief. The one they called when a mission was failing. The one who could turn a bad month into a made quota. The one whose name appeared in thank-you notes from colonels who did not know his first name.</p>
+        <p>What the colonels did not write: A linchpin is a single point of failure.</p>
+        <p>What they did not see: the first marriage dissolving. The three children growing up in his absence. The nights driving between stations, fast food wrappers on the passenger seat, rehearsing what he would say to some mother whose son wanted to serve but whose father said no.</p>
+        <p>He made mission. He always made mission.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 4: The Knife -->
+    <section class="scene">
+      <div class="scene-content">
+        <p>The knife Tommy is forging tonight is a gift for no one.</p>
+        <p>He has been working on it for three weeks. High-carbon steel, nothing fancy. The kind of blade a man uses, not displays. Every night he heats it and hammers it and studies the grain and finds the flaws. Every night he gets a little closer.</p>
+        <p>His phone buzzes on the workbench. He ignores it.</p>
+        <p>The screen glows anyway. A message from Fede in Argentina about a PR that needs review. Another from Martín about an experiment that is underperforming. A calendar reminder for tomorrow's standup.</p>
+        <p>Twenty years ago the interruptions came from squadron commanders and nervous parents. Now they come from engineers in South America and dashboards tracking conversion rates. The uniform changed. The weight did not.</p>
+        <p>He ignores the phone because the blade is not finished.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 5: Mike Huggins -->
+    <section class="scene">
+      <div class="scene-content">
+        <p>The night Mike Huggins died, Tommy was Tom.</p>
+        <p>That is what everyone called him. Tom Caruso. Crew Chief on tail number 535 at Altus. Security Forces for two years before that. Just another NCO working his way up. Nothing special about the name.</p>
+        <p>Mike was a Georgia boy, one of those guys who added <em>ee</em> to the end of everything. Tommy. Danny. Bobby. It drove Tom crazy. He told Mike to cut it out. Mike just grinned and kept doing it.</p>
+        <p>Then Mike went home on leave and wrapped his car around a tree, and when Tom got the news he stood in the hangar for a long time, staring at 535's landing gear, thinking about all the things he should have said.</p>
+        <p>He introduces himself as Tommy now. Has for twenty years. Most people assume it is what his mother called him. They do not ask. He does not explain.</p>
+        <p>It is not a memorial. It is a conversation that never ends.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 6: The Making -->
+    <section class="scene">
+      <div class="scene-content">
+        <p>The steel reaches temperature. Tommy watches the color, cherry red shifting toward orange, and pulls it from the coals.</p>
+        <p>Hammer. Turn. Hammer. Turn.</p>
+        <p>The blade lengthens. The edge emerges. The thing becomes more itself.</p>
+        <p>This is what the work has always been, whether the material is metal or code or a nineteen-year-old kid who does not believe he can be more than what his hometown expected. You apply heat and pressure and patience, and you watch for the moment when the shape reveals itself.</p>
+        <p>His son Sean will never forge a blade. The surgery took too much. But Sean will find his own materials, his own rhythms. Tommy's job is to keep the forge lit, keep the tools sharp, keep showing up until the shape emerges.</p>
+        <p>His daughter Coralie is learning to drive. Twenty-three hours logged, night driving still to come. She grips the wheel like it might escape. Tommy sits in the passenger seat and does not grab the dashboard, does not press an invisible brake, does not say anything except <em>you're doing fine</em> and <em>easy on the turn</em> and sometimes just <em>I'm here</em>.</p>
+        <p>That is the job now. Being here. Not fixing. Not recruiting. Not closing. Just present in the passenger seat while someone else learns to steer.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 7: Midnight -->
+    <section class="scene">
+      <div class="scene-content">
+        <p>At midnight, Norma appears at the garage door.</p>
+        <p>She does not say anything. Just stands there in her robe with two mugs of coffee, watching him work. After twenty years she knows not to interrupt when the metal is hot.</p>
+        <p>He sets the blade in the quench tank. Steam rises. The hissing fades.</p>
+        <p>"You coming in?"</p>
+        <p>"Yeah." He takes the mug. It is exactly right. Black, no sugar, hot enough to feel. "Yeah, I'm coming in."</p>
+        <p>They walk back to the house together. The blade will be there tomorrow, and the day after, and the day after that. It does not require finishing tonight. It only requires that he come back.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 8: Learning -->
+    <section class="scene">
+      <div class="scene-content">
+        <p>The thing about being a linchpin is that you forget the wheel can roll without you.</p>
+        <p>Tommy is learning this. Slowly. Imperfectly. The way he learns everything. By doing it wrong first, then building a system that works with his wiring instead of against it. He sets reminders for the trash. He plays cards with his wife even when his hands want the keyboard. He writes letters to children who may never read them, because the writing matters even if the reading does not.</p>
+        <p>He is fifty years old. He has buried friends and lost marriages and carried men through deserts he never walked. He has written code he did not understand and fixed it by reading every line. He has stood at his son's hospital bed and watched his wife teach a card game by changing the rules until they fit.</p>
+        <p>He has learned that the work is not being essential. The work is building something that outlasts you.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 9: Morning -->
+    <section class="scene">
+      <div class="scene-content">
+        <p>In the morning, the blade waits in the garage, patient as all unfinished things.</p>
+        <p>Tommy pours his coffee and sits at the kitchen table across from Norma. They do not talk. They do not need to. The house fills with the ordinary sounds of a Wednesday in December. Sean's footsteps upstairs. The dog shifting in her bed. The coffee maker clicking off.</p>
+        <p>Outside, frost silvers the grass. The sun comes up over Kentucky like it always has and always will.</p>
+        <p>Tommy drinks his coffee. He thinks about the blade. About the standup in two hours. About his daughter's driving lesson this afternoon. About the anniversary trip in April. About all the miles still to run.</p>
+        <p>He thinks about Mike Huggins, twenty years gone, still adding <em>ee</em> to the end of his name.</p>
+        <p>He thinks: <em>I win when we win.</em></p>
+        <p>Then he gets up, rinses his mug, and goes to work.</p>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- Scene 10: Dedication -->
+    <section class="scene scene-dedication">
+      <div class="scene-content">
+        <p>For Tommy, who carries the names of the people who made him.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Ember Particle System
+    const canvas = document.getElementById('ember-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Check for reduced motion preference
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let particles = [];
+    const particleCount = window.innerWidth < 768 ? 10 : 20;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    class Ember {
+      constructor() {
+        this.reset();
+      }
+
+      reset() {
+        this.x = Math.random() * canvas.width;
+        this.y = canvas.height + 10;
+        this.size = Math.random() * 3 + 1;
+        this.speedY = Math.random() * 0.5 + 0.2;
+        this.speedX = (Math.random() - 0.5) * 0.3;
+        this.opacity = Math.random() * 0.6 + 0.2;
+        this.hue = Math.random() * 30 + 15; // Orange to gold range
+        this.life = 0;
+        this.maxLife = Math.random() * 300 + 200;
+      }
+
+      update() {
+        this.y -= this.speedY;
+        this.x += this.speedX + Math.sin(this.life * 0.02) * 0.2;
+        this.life++;
+
+        // Fade out as it rises
+        const lifeRatio = this.life / this.maxLife;
+        this.currentOpacity = this.opacity * (1 - lifeRatio);
+
+        // Slight size reduction
+        this.currentSize = this.size * (1 - lifeRatio * 0.5);
+
+        if (this.y < -10 || this.life > this.maxLife) {
+          this.reset();
+        }
+      }
+
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.currentSize, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${this.hue}, 100%, 60%, ${this.currentOpacity})`;
+        ctx.fill();
+
+        // Glow effect
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.currentSize * 2, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${this.hue}, 100%, 50%, ${this.currentOpacity * 0.3})`;
+        ctx.fill();
+      }
+    }
+
+    function initParticles() {
+      particles = [];
+      for (let i = 0; i < particleCount; i++) {
+        const ember = new Ember();
+        ember.y = Math.random() * canvas.height; // Start scattered
+        ember.life = Math.random() * 100; // Stagger life
+        particles.push(ember);
+      }
+    }
+
+    function animate() {
+      if (prefersReducedMotion) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      particles.forEach(particle => {
+        particle.update();
+        particle.draw();
+      });
+
+      requestAnimationFrame(animate);
+    }
+
+    // Initialize
+    resizeCanvas();
+    if (!prefersReducedMotion) {
+      initParticles();
+      animate();
+    }
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      if (!prefersReducedMotion) {
+        initParticles();
+      }
+    });
+
+    // Intersection Observer for scene visibility
+    const scenes = document.querySelectorAll('.scene');
+    const scrollIndicator = document.querySelector('.scroll-indicator');
+
+    const observerOptions = {
+      root: null,
+      rootMargin: '-10% 0px -10% 0px',
+      threshold: 0.1
+    };
+
+    const sceneObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, observerOptions);
+
+    scenes.forEach(scene => {
+      sceneObserver.observe(scene);
+    });
+
+    // Hide scroll indicator after scrolling
+    let scrollTimeout;
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 100) {
+        scrollIndicator.classList.add('hidden');
+      }
+
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        if (window.scrollY < 100) {
+          scrollIndicator.classList.remove('hidden');
+        }
+      }, 1000);
+    });
+
+    // Trigger opening scene visibility on load
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        document.querySelector('.scene-opening').classList.add('visible');
+      }, 300);
+    });
+  </script>
+</body>
+</html>
