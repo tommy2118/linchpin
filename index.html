@@ -31,11 +31,72 @@
 
     body {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.25rem;
-      line-height: 1.8;
+      font-size: 1.3rem;
+      line-height: 1.85;
+      letter-spacing: 0.01em;
       color: var(--text-primary);
       background: var(--bg-dark);
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* Progress bar */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--ember-orange), var(--ember-gold));
+      width: 0%;
+      z-index: 100;
+      transition: width 0.1s ease-out;
+      box-shadow: 0 0 10px var(--ember-orange);
+    }
+
+    /* Scene indicators */
+    .scene-nav {
+      position: fixed;
+      right: 2rem;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+
+    .scene-nav.visible {
+      opacity: 1;
+    }
+
+    .scene-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      opacity: 0.3;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+
+    .scene-dot:hover {
+      opacity: 0.6;
+      transform: scale(1.2);
+    }
+
+    .scene-dot.active {
+      opacity: 1;
+      background: var(--ember-orange);
+      box-shadow: 0 0 8px var(--ember-orange);
+    }
+
+    .scene-dot.passed {
+      opacity: 0.5;
+      background: var(--ember-gold);
     }
 
     /* Canvas for ember particles */
@@ -71,10 +132,16 @@
     }
 
     .scene p {
-      margin-bottom: 1.5em;
+      margin-bottom: 1.6em;
       opacity: 0;
-      transform: translateY(30px);
-      transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+      transform: translateY(20px);
+      transition: opacity 0.9s ease-out, transform 0.9s ease-out;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Last paragraph in scene - extra breathing room */
+    .scene p:last-child {
+      margin-bottom: 0;
     }
 
     .scene.visible p {
@@ -251,12 +318,24 @@
       #ember-canvas {
         display: none;
       }
+
+      .progress-bar {
+        transition: none;
+      }
+
+      .scene-dot {
+        transition: none;
+      }
+
+      .scene-nav {
+        opacity: 1;
+      }
     }
 
     /* Responsive */
     @media (max-width: 768px) {
       body {
-        font-size: 1.1rem;
+        font-size: 1.15rem;
       }
 
       .scene {
@@ -266,12 +345,22 @@
       .title {
         letter-spacing: 0.1em;
       }
+
+      .scene-nav {
+        right: 1rem;
+        gap: 10px;
+      }
+
+      .scene-dot {
+        width: 6px;
+        height: 6px;
+      }
     }
 
     @media (max-width: 480px) {
       body {
-        font-size: 1rem;
-        line-height: 1.7;
+        font-size: 1.05rem;
+        line-height: 1.75;
       }
 
       .scene {
@@ -279,12 +368,23 @@
         min-height: auto;
         min-height: 80vh;
       }
+
+      .scene-nav {
+        display: none;
+      }
+
+      .progress-bar {
+        height: 3px;
+      }
     }
   </style>
 </head>
 <body>
+  <div class="progress-bar" id="progress-bar"></div>
   <div class="ambient-glow"></div>
   <canvas id="ember-canvas"></canvas>
+
+  <nav class="scene-nav" id="scene-nav" aria-label="Story progress"></nav>
 
   <div class="scroll-indicator">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -521,10 +621,26 @@
       }
     });
 
-    // Intersection Observer for scene visibility
+    // Elements
     const scenes = document.querySelectorAll('.scene');
     const scrollIndicator = document.querySelector('.scroll-indicator');
+    const progressBar = document.getElementById('progress-bar');
+    const sceneNav = document.getElementById('scene-nav');
 
+    // Create scene navigation dots
+    scenes.forEach((scene, index) => {
+      const dot = document.createElement('button');
+      dot.className = 'scene-dot';
+      dot.setAttribute('aria-label', `Go to scene ${index + 1}`);
+      dot.addEventListener('click', () => {
+        scene.scrollIntoView({ behavior: 'smooth' });
+      });
+      sceneNav.appendChild(dot);
+    });
+
+    const sceneDots = document.querySelectorAll('.scene-dot');
+
+    // Intersection Observer for scene visibility
     const observerOptions = {
       root: null,
       rootMargin: '-10% 0px -10% 0px',
@@ -543,19 +659,74 @@
       sceneObserver.observe(scene);
     });
 
-    // Hide scroll indicator after scrolling
+    // Active scene tracking for dots
+    const activeObserverOptions = {
+      root: null,
+      rootMargin: '-40% 0px -40% 0px',
+      threshold: 0
+    };
+
+    let currentSceneIndex = 0;
+
+    const activeSceneObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const index = Array.from(scenes).indexOf(entry.target);
+          currentSceneIndex = index;
+          updateSceneDots(index);
+        }
+      });
+    }, activeObserverOptions);
+
+    scenes.forEach(scene => {
+      activeSceneObserver.observe(scene);
+    });
+
+    function updateSceneDots(activeIndex) {
+      sceneDots.forEach((dot, index) => {
+        dot.classList.remove('active', 'passed');
+        if (index === activeIndex) {
+          dot.classList.add('active');
+        } else if (index < activeIndex) {
+          dot.classList.add('passed');
+        }
+      });
+    }
+
+    // Progress bar and scroll handling
     let scrollTimeout;
+    let ticking = false;
+
+    function updateProgress() {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = (scrollTop / docHeight) * 100;
+      progressBar.style.width = `${progress}%`;
+    }
+
     window.addEventListener('scroll', () => {
+      // Hide scroll indicator
       if (window.scrollY > 100) {
         scrollIndicator.classList.add('hidden');
+        sceneNav.classList.add('visible');
       }
 
       clearTimeout(scrollTimeout);
       scrollTimeout = setTimeout(() => {
         if (window.scrollY < 100) {
           scrollIndicator.classList.remove('hidden');
+          sceneNav.classList.remove('visible');
         }
       }, 1000);
+
+      // Throttle progress bar updates
+      if (!ticking) {
+        requestAnimationFrame(() => {
+          updateProgress();
+          ticking = false;
+        });
+        ticking = true;
+      }
     });
 
     // Trigger opening scene visibility on load
@@ -563,6 +734,7 @@
       setTimeout(() => {
         document.querySelector('.scene-opening').classList.add('visible');
       }, 300);
+      updateProgress();
     });
   </script>
 </body>
